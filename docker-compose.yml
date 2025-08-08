@@ -1,0 +1,86 @@
+services:
+  # База данных PostgreSQL
+  postgres:
+    image: postgres:15
+    container_name: wealthwhisper_postgres
+    environment:
+      POSTGRES_DB: wealthwhisper
+      POSTGRES_USER: wealthwhisper_user
+      POSTGRES_PASSWORD: wealthwhisper123
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - wealthwhisper_network
+
+  # Redis для кеширования и сессий
+  redis:
+    image: redis:7-alpine
+    container_name: wealthwhisper_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - wealthwhisper_network
+
+  # Бэкенд FastAPI
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: wealthwhisper_backend
+    env_file:
+      - .env
+    ports:
+      - "8000:8000"
+    depends_on:
+      - postgres
+      - redis
+    volumes:
+      - ./backend:/app
+      - ./logs:/app/logs
+    networks:
+      - wealthwhisper_network
+
+  # Фронтенд Vue.js
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: wealthwhisper_frontend
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+    networks:
+      - wealthwhisper_network
+
+  # Nginx для проксирования
+  nginx:
+    image: nginx:alpine
+    container_name: wealthwhisper_nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf
+      - ./nginx/ssl:/etc/nginx/ssl
+      - ./frontend/dist:/usr/share/nginx/html
+    depends_on:
+      - backend
+      - frontend
+    networks:
+      - wealthwhisper_network
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  wealthwhisper_network:
+    driver: bridge 

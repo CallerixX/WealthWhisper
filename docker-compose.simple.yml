@@ -1,0 +1,70 @@
+services:
+  # База данных PostgreSQL
+  postgres:
+    image: postgres:15-alpine
+    container_name: wealthwhisper_postgres
+    environment:
+      POSTGRES_DB: wealthwhisper
+      POSTGRES_USER: wealthwhisper_user
+      POSTGRES_PASSWORD: wealthwhisper123
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - wealthwhisper_network
+
+  # Redis для кеширования
+  redis:
+    image: redis:7-alpine
+    container_name: wealthwhisper_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - wealthwhisper_network
+
+  # Бэкенд FastAPI
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: wealthwhisper_backend
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://wealthwhisper_user:wealthwhisper123@postgres:5432/wealthwhisper
+      - REDIS_URL=redis://redis:6379
+      - SECRET_KEY=your-secret-key-change-this-123456789
+      - ENCRYPTION_KEY=your-encryption-key-change-this-123456789
+      - ALLOWED_ORIGINS=["http://localhost:3000","http://localhost:8080"]
+      - ALLOWED_HOSTS=["localhost","127.0.0.1"]
+    ports:
+      - "8000:8000"
+    depends_on:
+      - postgres
+      - redis
+    volumes:
+      - ./logs:/app/logs
+    networks:
+      - wealthwhisper_network
+
+  # Фронтенд Vue.js
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: wealthwhisper_frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+    networks:
+      - wealthwhisper_network
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  wealthwhisper_network:
+    driver: bridge 
